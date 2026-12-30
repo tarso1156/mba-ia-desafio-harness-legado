@@ -50,31 +50,34 @@ Roda todas as verificações, sem parar na primeira falha, e termina com uma lin
 | G1 | Zero erro de tipo em `api/` e `web/` | `tsc` |
 | G2 | Lint sem erro nem warning, sem `any` explícito, sem nada sem uso e sem comentário de supressão | ESLint |
 | G3 | Testes unitários da API passam, e nenhum é pulado | Vitest |
-| G4 | `api/src/http/` não importa `@prisma/client` nem `repositories/` | dependency-cruiser |
+| G4 | `api/src/http/` não importa `@prisma/client` nem `api/src/repositories/` | dependency-cruiser |
 | G5 | `process.env` só em `api/src/config/`; `import.meta.env` só em `web/src/config/` | ESLint, regra própria |
-| G6 | `api/src/services/` não importa `express`, `multer` nem `http/` | dependency-cruiser |
+| G6 | `api/src/services/` não importa `express`, `multer` nem `api/src/http/` | dependency-cruiser |
 | G7 | `openai` só em `api/src/integrations/` | dependency-cruiser |
 | G8 | `web/` não importa nada de `api/` | dependency-cruiser e ESLint |
 | G9 | Nenhum import circular | dependency-cruiser |
 | G10 | Nenhum arquivo, export ou dependência sem uso | Knip |
 | G11 | `@prisma/client` só em `api/src/repositories/` | dependency-cruiser |
 | G12 | Nenhum endereço, porta ou pasta temporária fixos em `api/src/` e `web/src/` | ESLint, regra própria |
+| G13 | Todo caminho, comando e commit citado na documentação existe, e o `AGENTS.md` tem até 60 linhas | script próprio |
 
 Os imports só de tipo contam em todas as regras de import.
 
 ### Regras próprias
 
-- **G11, o Prisma fica nos repositórios.** O worker abria a própria conexão e repetia consultas por fora dos repositórios, e a G4 não via, porque só olha `http/`. A G11 fecha o resto da API.
-- **G12, nada de endereço fixo.** O CORS só aceitava `http://localhost:5173`, o front caía em `http://localhost:4000` e os anexos iam para `/tmp/balcao/uploads`. Cada um deles fazia duas cópias do projeto colidirem ou conversarem com a cópia errada, sem erro nenhum. A regra vale também dentro de `config/`: se o valor falta, a subida falha e diz qual é.
+- **G11, o Prisma fica nos repositórios.** O worker abria a própria conexão e repetia consultas por fora dos repositórios, e a G4 não via, porque só olha `api/src/http/`. A G11 fecha o resto da API.
+- **G12, nada de endereço fixo.** O CORS só aceitava `http://localhost:5173`, o front caía em `http://localhost:4000` e os anexos iam para `/tmp/balcao/uploads`. Cada um deles fazia duas cópias do projeto colidirem ou conversarem com a cópia errada, sem erro nenhum. A regra vale também dentro de `api/src/config/` e `web/src/config/`: se o valor falta, a subida falha e diz qual é.
+- **G13, documentação que não mente.** O `CLAUDE.md` original mandava rodar um script que não existe e criar rotas numa pasta que não existe, e o agente que obedecia errava antes de começar. A regra confere `AGENTS.md`, `CLAUDE.md`, `README.md` e `docs/`: caminhos sempre a partir da raiz, scripts do `package.json` certo e os hashes do registro de incidentes.
 
 Cada uma tem um exemplo de violação em `kit-gates/violacoes/`, no formato do kit. Com o `git status` limpo, este comando planta o exemplo, roda os gates, confere a linha na lista e desfaz:
 
 ```bash
 bash kit-gates/verificar.sh . "npm run gates" G11
 bash kit-gates/verificar.sh . "npm run gates" G12
+bash kit-gates/verificar.sh . "npm run gates" G13
 ```
 
-Depois de mexer na configuração de uma ferramenta, rode o kit inteiro, sem a regra no fim.
+Depois de mexer na configuração de uma ferramenta, rode o kit inteiro, sem a regra no fim. O que fazer quando cada regra acusa está em [docs/gates.md](docs/gates.md).
 
 ## Contas da seed
 
@@ -90,25 +93,59 @@ Por padrão a API usa o modo fake (`AI_MODE=fake`), que classifica os chamados p
 
 ## Testes
 
-**Unitários**, dentro de `api/` (não precisam de banco):
+Todos os blocos partem da raiz do projeto.
+
+**Unitários**, que não precisam de banco:
 
 ```bash
-npm test
+cd api && npm test
 ```
 
-**Integração**, dentro de `api/`, com o ambiente no ar. Eles usam um banco separado, `balcao_test`, no Postgres desta cópia; a migration o cria na primeira vez:
+**Integração**, com o ambiente no ar. Eles usam um banco separado, `balcao_test`, no Postgres desta cópia; a migration o cria na primeira vez:
 
 ```bash
+cd api
 DATABASE_URL="$(node --env-file=.env -p process.env.DATABASE_URL_TEST)" npx prisma migrate deploy
 npm run test:integration
 ```
 
-**Caixa-preta**, dentro de `blackbox/`, com o ambiente no ar e o endereço da API informado pela subida:
+**Caixa-preta**, com o ambiente no ar e o endereço da API informado pela subida:
 
 ```bash
-npm ci
+cd blackbox && npm ci
 API_URL=http://localhost:<porta da API> npm test
 ```
+
+## Decisões
+
+### Como as cópias foram isoladas
+
+- **Um Postgres por cópia**, em vez de uma base por cópia num Postgres só. Custa mais memória, mas derrubar uma cópia, ou apagar os dados dela, nunca toca na outra. O nome do projeto no Docker sai do caminho da pasta, então duas cópias não têm como dividir container ou volume.
+- **Portas escolhidas na subida.** Cada cópia reserva um trio livre (API, front e banco) e o mantém entre subidas. Subidas simultâneas não pegam o mesmo trio.
+- **Tudo o que é da cópia fica nela.** Anexos, logs e estado moram em `.balcao/`, que o Git ignora. A subida gera `api/.env` e `web/.env.local` com os endereços dessa cópia, inclusive a origem que o CORS da API aceita e a API que o front chama.
+- **Derrubar só o que é seu.** O `npm run down` confere se cada processo roda a partir desta pasta antes de encerrá-lo, porque o sistema reaproveita números de processo.
+- **Scripts em Node, sem dependências**, para rodar num clone limpo em Linux ou macOS.
+
+### Como as violações foram corrigidas
+
+As regras vieram antes, e o código foi corrigido pela saída dos gates, com a caixa-preta como conferência.
+
+- **Camadas (G4, G6, G11).** `api/src/main.ts` passou a montar repositórios e serviços e a entregá-los às rotas. Saúde, estatísticas, sugestão e triagem viraram serviços, com as consultas nos repositórios. Os serviços lançam `DomainError`, e só `api/src/http/errors.ts` sabe qual status corresponde.
+- **Configuração (G5, G12).** Variáveis de ambiente são lidas só em `api/src/config/env.ts` e `web/src/config/env.ts`, e os endereços fixos saíram do código.
+- **OpenAI (G7).** Triagem e sugestão usam o mesmo cliente, em `api/src/integrations/ai-client.ts`.
+- **Front separado da API (G8).** O front declara os próprios tipos.
+- **Ciclos e código morto (G9, G10).** O ciclo entre chamados e notificação foi desfeito, e saíram os arquivos e exports sem uso, o `lodash` e o `axios`.
+- **Sem exceções escondidas.** Comentário de supressão não tem efeito e ainda é acusado, e a única exclusão na configuração do ESLint é a do resultado de build.
+
+### O que mudou na documentação para agentes
+
+- O `CLAUDE.md` tinha mais de cem linhas, com comandos e pastas inexistentes e conselhos que hoje os gates proíbem, como usar `any`. Agora só importa o `AGENTS.md`.
+- O `AGENTS.md` é um índice curto, válido para qualquer agente. O detalhe fica em [docs/arquitetura.md](docs/arquitetura.md) e [docs/gates.md](docs/gates.md), para ser lido só quando a tarefa pede.
+- Regra que uma ferramenta consegue conferir virou gate, e a própria documentação é conferida pela G13.
+
+## Registro de incidentes
+
+[docs/incidentes.md](docs/incidentes.md) lista os erros reais dos agentes neste repositório e a mudança no harness que impede cada um de se repetir.
 
 ## Problemas comuns
 

@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { conferirDocumentacao } from './documentacao.mjs'
 
 const RAIZ = fs.realpathSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'))
 const PACOTES = ['api', 'web']
@@ -149,6 +150,7 @@ const GATES = [
   { nome: 'testes unitários', regras: ['G3'], config: 'api/vitest.config.mts', rodar: testes },
   { nome: 'dependências', regras: ['G4', 'G6', 'G7', 'G8', 'G9', 'G11'], config: '.dependency-cruiser.mjs', rodar: dependencias },
   ...PACOTES.map((p) => ({ nome: `código sem uso (${p})`, regras: ['G10'], config: `${p}/knip.json`, rodar: () => semUso(p) })),
+  { nome: 'documentação', regras: ['G13'], config: 'scripts/gates/documentacao.mjs', rodar: () => conferirDocumentacao(RAIZ) },
 ]
 
 async function executar(gate) {
