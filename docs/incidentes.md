@@ -15,3 +15,10 @@ Erros reais de agentes neste repositório e a mudança no harness que impede cad
 - **O que aconteceu:** o agente pôs a ativação do hook no `npm run up` sem considerar que as worktrees dividem o mesmo `.git/config`. Com duas subindo juntas, uma falhou com `could not lock config file` e ficou fora do ar.
 - **Mudança no harness:** a subida só grava a configuração quando ela falta e espera a trava ser liberada.
 - **Commit:** `23fe78e`
+
+## 3. Regra nova com lacuna e gates verdes
+
+- **Agente:** Claude Code.
+- **O que aconteceu:** o agente escreveu a G13, que confere comandos e caminhos citados na documentação, e os gates passaram. A regra, porém, ignorava o que estava entre aspas: `bash kit-gates/verificar.sh . "npm run <script>"` passava mesmo com um script inexistente. Só apareceu porque ele testou variações num script descartável, fora do repositório, que a próxima mudança na regra não teria.
+- **Mudança no harness:** as variações viraram `scripts/gates/documentacao.test.mjs`, que roda dentro do `npm run gates` e, portanto, em todo commit. O `docs/gates.md` passou a pedir testes versionados para regra escrita à mão.
+- **Commit:** `ff3201b`
