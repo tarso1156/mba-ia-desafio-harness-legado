@@ -67,7 +67,7 @@ Os imports só de tipo contam em todas as regras de import.
 
 - **G11, o Prisma fica nos repositórios.** O worker abria a própria conexão e repetia consultas por fora dos repositórios, e a G4 não via, porque só olha `api/src/http/`. A G11 fecha o resto da API.
 - **G12, nada de endereço fixo.** O CORS só aceitava `http://localhost:5173`, o front caía em `http://localhost:4000` e os anexos iam para `/tmp/balcao/uploads`. Cada um deles fazia duas cópias do projeto colidirem ou conversarem com a cópia errada, sem erro nenhum. A regra vale também dentro de `api/src/config/` e `web/src/config/`: se o valor falta, a subida falha e diz qual é.
-- **G13, documentação que não mente.** O `CLAUDE.md` original mandava rodar um script que não existe e criar rotas numa pasta que não existe, e o agente que obedecia errava antes de começar. A regra confere `AGENTS.md`, `CLAUDE.md`, `README.md` e `docs/`: caminhos sempre a partir da raiz, scripts do `package.json` certo e os hashes do registro de incidentes.
+- **G13, documentação que não mente.** O `CLAUDE.md` original mandava rodar um script que não existe e criar rotas numa pasta que não existe, e o agente que obedecia errava antes de começar. A regra confere `AGENTS.md`, `README.md` e `docs/`, e que o `CLAUDE.md` seja um link para o `AGENTS.md`: caminhos sempre a partir da raiz, scripts do `package.json` certo e os hashes do registro de incidentes.
 
 Cada uma tem um exemplo de violação em `kit-gates/violacoes/`, no formato do kit. Com o `git status` limpo, este comando planta o exemplo, roda os gates, confere a linha na lista e desfaz:
 
@@ -139,7 +139,7 @@ As regras vieram antes, e o código foi corrigido pela saída dos gates, com a c
 
 ### O que mudou na documentação para agentes
 
-- O `CLAUDE.md` tinha mais de cem linhas, com comandos e pastas inexistentes e conselhos que hoje os gates proíbem, como usar `any`. Agora só importa o `AGENTS.md`.
+- O `CLAUDE.md` tinha mais de cem linhas, com comandos e pastas inexistentes e conselhos que hoje os gates proíbem, como usar `any`. Agora é um link simbólico para o `AGENTS.md`: há um texto só, e ele não tem como divergir.
 - O `AGENTS.md` é um índice curto, válido para qualquer agente. O detalhe fica em [docs/arquitetura.md](docs/arquitetura.md) e [docs/gates.md](docs/gates.md), para ser lido só quando a tarefa pede.
 - Regra que uma ferramenta consegue conferir virou gate, e a própria documentação é conferida pela G13.
 

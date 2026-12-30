@@ -1,9 +1,9 @@
-// G13: o que a documentação cita precisa existir. Vale para AGENTS.md, CLAUDE.md, README.md e docs/.
+// G13: o que a documentação cita precisa existir. Vale para AGENTS.md, README.md e docs/.
 //   - caminhos: em `código`, em links e soltos no texto (api/src/...), sempre a partir da raiz;
 //     <algo> e * valem como curinga e precisam casar com pelo menos um arquivo;
 //   - comandos: em `código` e em blocos ```bash, que começam na raiz e obedecem ao `cd`;
 //   - commits citados no registro de incidentes: precisam estar no histórico;
-//   - AGENTS.md com no máximo 60 linhas, e CLAUDE.md importando o AGENTS.md.
+//   - AGENTS.md com no máximo 60 linhas, e CLAUDE.md como link simbólico para ele.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -163,9 +163,9 @@ export function conferirDocumentacao(raiz) {
     const total = fs.readFileSync(path.join(raiz, 'AGENTS.md'), 'utf8').trimEnd().split('\n').length
     if (total > MAXIMO_DE_LINHAS) violacoes.push({ regra: 'G13', arquivo: 'AGENTS.md', detalhe: `${total} linhas; o máximo é ${MAXIMO_DE_LINHAS}. Leve o detalhe para docs/` })
   }
-  if (existentes.has('CLAUDE.md') && !/^@AGENTS\.md\s*$/m.test(fs.readFileSync(path.join(raiz, 'CLAUDE.md'), 'utf8'))) {
-    violacoes.push({ regra: 'G13', arquivo: 'CLAUDE.md', detalhe: 'não importa o AGENTS.md (falta a linha @AGENTS.md)' })
+  if (existentes.has('CLAUDE.md') && !(fs.lstatSync(path.join(raiz, 'CLAUDE.md')).isSymbolicLink() && fs.readlinkSync(path.join(raiz, 'CLAUDE.md')) === 'AGENTS.md')) {
+    violacoes.push({ regra: 'G13', arquivo: 'CLAUDE.md', detalhe: 'precisa ser um link simbólico para o AGENTS.md: ln -sf AGENTS.md CLAUDE.md' })
   }
-  for (const doc of arquivos.filter((a) => /^(AGENTS|CLAUDE|README)\.md$|^docs\/.*\.md$/.test(a))) conferirArquivo(doc)
+  for (const doc of arquivos.filter((a) => /^(AGENTS|README)\.md$|^docs\/.*\.md$/.test(a))) conferirArquivo(doc)
   return violacoes
 }
