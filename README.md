@@ -37,6 +37,45 @@ Antes de mover ou apagar a pasta de uma cópia, rode nela `npm run down -- --apa
 
 A subida gera `api/.env` e `web/.env.local`. Endereços, banco e anexos são reescritos a cada subida; `AI_MODE`, `OPENAI_API_KEY`, `JWT_SECRET` e `TRIAGE_INTERVAL_MS` do `api/.env` são seus e ficam como você deixar.
 
+## Gates
+
+```bash
+npm run gates
+```
+
+Roda todas as verificações, sem parar na primeira falha, e termina com uma linha por violação (`<regra> <arquivo> (<detalhe>)`). Para rodar só algumas: `npm run gates -- G1 G2`. O mesmo comando roda antes de cada commit, pelo hook em `.githooks/pre-commit`, que o `npm run up` ativa.
+
+| Regra | O que exige | Ferramenta |
+|---|---|---|
+| G1 | Zero erro de tipo em `api/` e `web/` | `tsc` |
+| G2 | Lint sem erro nem warning, sem `any` explícito, sem nada sem uso e sem comentário de supressão | ESLint |
+| G3 | Testes unitários da API passam, e nenhum é pulado | Vitest |
+| G4 | `api/src/http/` não importa `@prisma/client` nem `repositories/` | dependency-cruiser |
+| G5 | `process.env` só em `api/src/config/`; `import.meta.env` só em `web/src/config/` | ESLint, regra própria |
+| G6 | `api/src/services/` não importa `express`, `multer` nem `http/` | dependency-cruiser |
+| G7 | `openai` só em `api/src/integrations/` | dependency-cruiser |
+| G8 | `web/` não importa nada de `api/` | dependency-cruiser e ESLint |
+| G9 | Nenhum import circular | dependency-cruiser |
+| G10 | Nenhum arquivo, export ou dependência sem uso | Knip |
+| G11 | `@prisma/client` só em `api/src/repositories/` | dependency-cruiser |
+| G12 | Nenhum endereço, porta ou pasta temporária fixos em `api/src/` e `web/src/` | ESLint, regra própria |
+
+Os imports só de tipo contam em todas as regras de import.
+
+### Regras próprias
+
+- **G11, o Prisma fica nos repositórios.** O worker abria a própria conexão e repetia consultas por fora dos repositórios, e a G4 não via, porque só olha `http/`. A G11 fecha o resto da API.
+- **G12, nada de endereço fixo.** O CORS só aceitava `http://localhost:5173`, o front caía em `http://localhost:4000` e os anexos iam para `/tmp/balcao/uploads`. Cada um deles fazia duas cópias do projeto colidirem ou conversarem com a cópia errada, sem erro nenhum. A regra vale também dentro de `config/`: se o valor falta, a subida falha e diz qual é.
+
+Cada uma tem um exemplo de violação em `kit-gates/violacoes/`, no formato do kit. Com o `git status` limpo, este comando planta o exemplo, roda os gates, confere a linha na lista e desfaz:
+
+```bash
+bash kit-gates/verificar.sh . "npm run gates" G11
+bash kit-gates/verificar.sh . "npm run gates" G12
+```
+
+Depois de mexer na configuração de uma ferramenta, rode o kit inteiro, sem a regra no fim.
+
 ## Contas da seed
 
 | Papel | E-mail | Senha |

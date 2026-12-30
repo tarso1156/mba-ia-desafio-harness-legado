@@ -1,0 +1,19 @@
+#!/bin/sh
+# Ativado por `npm run up` (git config core.hooksPath .githooks).
+# Roda todos os gates antes do commit: tipos (G1), lint (G2), testes (G3), arquitetura (G4 a G9),
+# código sem uso (G10) e as regras próprias. O commit só passa com todos verdes.
+raiz=$(git rev-parse --show-toplevel) || exit 1
+cd "$raiz" || exit 1
+
+if ! git diff --quiet -- api web || [ -n "$(git ls-files --others --exclude-standard -- api web)" ]; then
+  echo "Aviso: há mudanças em api/ ou web/ fora deste commit. Os gates verificam a pasta como está, com elas."
+fi
+
+# O Git exporta estas variáveis para o hook; os gates não devem herdá-las.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+
+if ! node scripts/gates/index.mjs; then
+  echo
+  echo "Commit bloqueado pelos gates. Corrija as violações acima e tente de novo."
+  exit 1
+fi
