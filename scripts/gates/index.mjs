@@ -35,7 +35,10 @@ function lerJson(texto, r) {
 
 async function tipos(projeto) {
   const pacote = projeto.split('/')[0]
-  const r = await rodar(pacote, 'tsc', ['--noEmit', '--pretty', 'false', '-p', path.join(RAIZ, projeto)])
+  // O cache guarda também os erros: o tsc confere o conteúdo dos arquivos e repete os que continuam.
+  const cache = path.join(RAIZ, pacote, 'node_modules', '.cache', 'gates', `${path.basename(projeto)}.tsbuildinfo`)
+  const args = ['--noEmit', '--pretty', 'false', '--incremental', '--tsBuildInfoFile', cache, '-p', path.join(RAIZ, projeto)]
+  const r = await rodar(pacote, 'tsc', args)
   const violacoes = []
   for (const linha of r.saida.split('\n')) {
     const m = linha.match(/^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/)

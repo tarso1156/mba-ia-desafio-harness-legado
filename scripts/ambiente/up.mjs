@@ -21,13 +21,21 @@ function conferirMaquina() {
   if (spawnSync('docker', ['info']).status !== 0) throw new Error('O Docker não responde. Ele está rodando?')
 }
 
-/** A configuração vale para todas as worktrees do clone; o caminho relativo acha o hook de cada uma. */
-function ativarHook() {
+/**
+ * As worktrees dividem o mesmo .git/config: ativar numa vale para todas (o caminho relativo acha o
+ * hook de cada uma), e duas subidas simultâneas disputam a trava do arquivo, daí as tentativas.
+ */
+async function ativarHook() {
   const git = (...args) => spawnSync('git', ['-C', RAIZ, ...args], { encoding: 'utf8' })
   const topo = git('rev-parse', '--show-toplevel')
   if (topo.status !== 0 || fs.realpathSync(topo.stdout.trim()) !== RAIZ) return
-  const r = git('config', 'core.hooksPath', '.githooks')
-  if (r.status !== 0) throw new Error(`não consegui ativar o hook do Git: ${r.stderr.trim()}`)
+  let erro = ''
+  for (let i = 0; i < 20; i++) {
+    if (git('config', '--get', 'core.hooksPath').stdout.trim() === '.githooks') return
+    erro = git('config', 'core.hooksPath', '.githooks').stderr.trim()
+    if (erro) await esperar(100)
+  }
+  throw new Error(`não consegui ativar o hook do Git: ${erro}`)
 }
 
 /** Reinstala só quando o lockfile, o package.json ou o Node mudam. */
@@ -75,7 +83,7 @@ async function subir() {
   const antigo = projetoDeixadoPraTras()
   if (antigo) console.log(`Esta pasta foi movida. O banco antigo ficou no projeto ${antigo}; apague com: docker compose -p ${antigo} down -v`)
 
-  ativarHook()
+  await ativarHook()
   const anterior = lerEstado()
   await encerrar(anterior?.processos)
   const { vaga, portas } = await escolherPortas(anterior, portaDoBancoNoAr())
