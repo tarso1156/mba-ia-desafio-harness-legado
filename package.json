@@ -8,6 +8,14 @@
   },
   "scripts": {
     "up": "node scripts/ambiente/up.mjs",
-    "down": "node scripts/ambiente/down.mjs"
+    "down": "node scripts/ambiente/down.mjs",
+    "gates": "node scripts/gates/index.mjs"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "knip": "^6.59.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

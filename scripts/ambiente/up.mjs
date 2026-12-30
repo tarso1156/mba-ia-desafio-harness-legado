@@ -23,13 +23,13 @@ function conferirMaquina() {
 
 /** Reinstala só quando o lockfile, o package.json ou o Node mudam. */
 async function instalar(pasta) {
-  const nome = path.basename(pasta)
+  const nome = pasta === RAIZ ? 'raiz' : path.basename(pasta)
   const carimbo = path.join(pasta, 'node_modules', '.balcao-instalado')
   const hash = createHash('sha256').update(process.version + process.arch)
   for (const arquivo of ['package.json', 'package-lock.json']) hash.update(fs.readFileSync(path.join(pasta, arquivo)))
   const atual = hash.digest('hex')
   if (fs.existsSync(carimbo) && fs.readFileSync(carimbo, 'utf8') === atual) return
-  console.log(`Instalando dependências de ${nome}/...`)
+  console.log(`Instalando dependências (${nome})...`)
   await rodar(`instalar-${nome}`, 'npm', ['ci', '--include=dev', '--legacy-peer-deps=false', '--no-audit', '--no-fund'], { cwd: pasta })
   fs.writeFileSync(carimbo, atual)
 }
@@ -78,6 +78,7 @@ async function subir() {
   const passos = await Promise.allSettled([
     instalar(API).then(() => rodar('prisma-generate', process.execPath, ['node_modules/.bin/prisma', 'generate'], { cwd: API, env: envApi })),
     instalar(WEB),
+    instalar(RAIZ),
     (console.log('Subindo o banco...'), compose('banco', ['up', '-d', '--wait'], portas.db)),
   ])
   const falha = passos.find((p) => p.status === 'rejected')
