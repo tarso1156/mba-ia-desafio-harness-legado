@@ -26,7 +26,7 @@ Uma linha que diz `o gate não rodou` é a própria ferramenta quebrada, em gera
 - `eslint.config.mjs` e `scripts/gates/regras-eslint.mjs`: G2, G5, G12 e parte da G8.
 - `.dependency-cruiser.mjs`: G4, G6, G7, G8, G9 e G11.
 - `api/knip.json` e `web/knip.json`: G10.
-- `scripts/gates/documentacao.mjs`: G13.
+- `scripts/gates/documentacao.mjs`: G13. Os testes dela, em `scripts/gates/documentacao.test.mjs`, rodam junto.
 
 ## Mudar uma regra
 
@@ -35,5 +35,7 @@ Uma opção errada desliga uma regra em silêncio, e os gates continuam verdes. 
 ```bash
 bash kit-gates/verificar.sh . "npm run gates"
 ```
+
+O kit planta um erro óbvio por regra, e regra que passa nele ainda pode ter lacuna. Regra escrita à mão precisa também de testes versionados, com variações do erro e textos legítimos que ela não pode acusar.
 
 Regra nova pede um exemplo de violação em `kit-gates/violacoes/`, a motivação no `README.md` e uma linha na tabela acima.

@@ -13,10 +13,9 @@ const PACOTES = ['api', 'web']
 
 const relativo = (arquivo, base = RAIZ) => path.relative(RAIZ, path.resolve(base, arquivo)).split(path.sep).join('/')
 
-function rodar(pacoteDoBin, bin, args, { cwd = RAIZ, env = process.env } = {}) {
+function executarNode(args, { cwd = RAIZ, env = process.env } = {}) {
   return new Promise((ok) => {
-    const caminho = path.join(RAIZ, pacoteDoBin, 'node_modules', '.bin', bin)
-    const filho = spawn(process.execPath, [caminho, ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const filho = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     let saida = ''
     let erro = ''
     filho.stdout.setEncoding('utf8').on('data', (t) => (saida += t))
@@ -24,6 +23,8 @@ function rodar(pacoteDoBin, bin, args, { cwd = RAIZ, env = process.env } = {}) {
     filho.on('close', (codigo) => ok({ codigo, saida, erro }))
   })
 }
+
+const rodar = (pacoteDoBin, bin, args, opcoes) => executarNode([path.join(RAIZ, pacoteDoBin, 'node_modules', '.bin', bin), ...args], opcoes)
 
 /** Ferramenta que quebra é falha da regra. Sem isto, um erro de configuração viraria "passou". */
 function lerJson(texto, r) {
@@ -143,6 +144,15 @@ async function semUso(pacote) {
   return violacoes
 }
 
+/** Uma lacuna na G13 não aparece na saída dela: os testes da própria regra rodam junto. */
+async function documentacao() {
+  const arquivo = 'scripts/gates/documentacao.test.mjs'
+  const r = await executarNode(['--test-reporter=tap', path.join(RAIZ, arquivo)])
+  const falhas = [...r.saida.matchAll(/^not ok \d+ - (.*)$/gm)].map((m) => ({ regra: 'G13', arquivo, detalhe: `teste da regra falhou: ${m[1]}` }))
+  if (!falhas.length && (r.codigo !== 0 || !/^ok \d+ /m.test(r.saida))) throw new Error(`os testes da regra não rodaram (código ${r.codigo})\n${(r.erro || r.saida).trim().slice(0, 2000)}`)
+  return [...conferirDocumentacao(RAIZ), ...falhas]
+}
+
 // `config` é o arquivo citado quando a própria ferramenta quebra.
 const GATES = [
   ...['api/tsconfig.json', 'api/tsconfig.node.json', 'web/tsconfig.json', 'web/tsconfig.node.json'].map((p) => ({ nome: `tipos (${p})`, regras: ['G1'], config: p, rodar: () => tipos(p) })),
@@ -150,7 +160,7 @@ const GATES = [
   { nome: 'testes unitários', regras: ['G3'], config: 'api/vitest.config.mts', rodar: testes },
   { nome: 'dependências', regras: ['G4', 'G6', 'G7', 'G8', 'G9', 'G11'], config: '.dependency-cruiser.mjs', rodar: dependencias },
   ...PACOTES.map((p) => ({ nome: `código sem uso (${p})`, regras: ['G10'], config: `${p}/knip.json`, rodar: () => semUso(p) })),
-  { nome: 'documentação', regras: ['G13'], config: 'scripts/gates/documentacao.mjs', rodar: () => conferirDocumentacao(RAIZ) },
+  { nome: 'documentação', regras: ['G13'], config: 'scripts/gates/documentacao.mjs', rodar: documentacao },
 ]
 
 async function executar(gate) {
