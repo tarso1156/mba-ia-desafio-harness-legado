@@ -1,0 +1,3 @@
+# Publicação
+
+Rode `npm run publicar` e confira a rota em `api/src/controllers/tickets.ts`.
