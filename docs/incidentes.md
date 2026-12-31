@@ -6,8 +6,8 @@ Erros reais de agentes neste repositório e a mudança no harness que impede cad
 
 - **Agente:** Claude Code.
 - **O que aconteceu:** o agente instalou a API com `npm ci`, sem nenhum erro, e o Vitest nem iniciou: `Cannot find package 'vite'`. O `~/.npmrc` da máquina tinha `legacy-peer-deps=true`, e com isso o npm pula o `vite`, embora ele esteja no lockfile.
-- **Mudança no harness:** cada pacote ganhou um `.npmrc` com `legacy-peer-deps=false`, que vence o da máquina.
-- **Commit:** `b0e492b`
+- **Mudança no harness:** o script de subida, `scripts/ambiente/up.mjs`, instala com `npm ci --legacy-peer-deps=false`, e cada pacote ganhou um `.npmrc` com o mesmo valor, para quem roda o `npm ci` na mão. Os dois vencem o da máquina.
+- **Commits:** `3394049` (script de subida) e `b0e492b` (`.npmrc`)
 
 ## 2. Duas subidas simultâneas disputando o `.git/config`
 
